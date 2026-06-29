@@ -603,6 +603,22 @@ func getCanonicalQueryString(r *http.Request, isPresigned bool) string {
 	if isPresigned {
 		queryForCanonical.Del("X-Amz-Signature")
 	}
+
+	// Remove image processing parameters from signature validation
+	// This allows presigned URLs to be modified with image processing parameters
+	// without breaking the signature
+	imageProcessingParams := []string{
+		"width",
+		"height",
+		"crop_x1",
+		"crop_y1",
+		"crop_x2",
+		"crop_y2",
+	}
+	for _, param := range imageProcessingParams {
+		queryForCanonical.Del(param)
+	}
+
 	for key := range queryForCanonical {
 		sort.Strings(queryForCanonical[key])
 	}

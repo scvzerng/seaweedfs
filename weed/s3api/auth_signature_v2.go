@@ -224,7 +224,23 @@ func (iam *IdentityAccessManagement) doesPresignV2SignatureMatch(r *http.Request
 		return nil, s3err.ErrAccessDenied
 	}
 
-	expectedSignature := preSignatureV2(cred, r.Method, r.URL.EscapedPath(), r.URL.Query().Encode(), r.Header, expires)
+	// Remove image processing parameters from signature validation
+	// This allows presigned URLs to be modified with image processing parameters
+	// without breaking the signature
+	queryParams := r.URL.Query()
+	imageProcessingParams := []string{
+		"width",
+		"height",
+		"crop_x1",
+		"crop_y1",
+		"crop_x2",
+		"crop_y2",
+	}
+	for _, param := range imageProcessingParams {
+		queryParams.Del(param)
+	}
+
+	expectedSignature := preSignatureV2(cred, r.Method, r.URL.EscapedPath(), queryParams.Encode(), r.Header, expires)
 	if !compareSignatureV2(signature, expectedSignature) {
 		return nil, s3err.ErrSignatureDoesNotMatch
 	}

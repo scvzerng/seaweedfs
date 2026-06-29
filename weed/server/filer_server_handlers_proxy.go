@@ -2,6 +2,7 @@ package weed_server
 
 import (
 	"context"
+	"path/filepath"
 	"sync"
 
 	"github.com/seaweedfs/seaweedfs/weed/glog"
@@ -48,7 +49,7 @@ func releaseProxySemaphore(host string) {
 	}
 }
 
-func (fs *FilerServer) proxyToVolumeServer(w http.ResponseWriter, r *http.Request, fileId string) {
+func (fs *FilerServer) proxyToVolumeServer(w http.ResponseWriter, r *http.Request, fileId string, fileName string) {
 	ctx := r.Context()
 	urlStrings, err := fs.filer.MasterClient.GetLookupFileIdFunction()(ctx, fileId)
 	if err != nil {
@@ -65,7 +66,16 @@ func (fs *FilerServer) proxyToVolumeServer(w http.ResponseWriter, r *http.Reques
 	// urlStrings from LookupFileId already contain the fileId in the path
 	// (e.g. http://server:8080/6,08136bdce4). Forward the caller's query params
 	// (e.g. readDeleted=true from weed mount) but drop the internal proxyChunkId.
+	// Add file extension to the fileId if fileName is provided, so volume server can detect file type for image processing
 	targetURL := urlStrings[rand.IntN(len(urlStrings))]
+	if fileName != "" {
+		// Append file extension to the fileId for proper file type detection
+		// Volume Server expects format like: /vid,fid.ext (e.g., /1,010f0b162f.png)
+		ext := filepath.Ext(fileName)
+		if ext != "" {
+			targetURL += ext
+		}
+	}
 	query := r.URL.Query()
 	query.Del("proxyChunkId")
 	if encoded := query.Encode(); encoded != "" {

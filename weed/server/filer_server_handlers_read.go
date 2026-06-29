@@ -193,6 +193,21 @@ func (fs *FilerServer) GetOrHeadHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Handle image processing requests by proxying to volume server with query parameters
+	ext := strings.ToLower(filepath.Ext(entry.Name()))
+	if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".webp") &&
+		(query.Get("width") != "" || query.Get("height") != "" ||
+			query.Get("crop_x1") != "" || query.Get("crop_y1") != "" ||
+			query.Get("crop_x2") != "" || query.Get("crop_y2") != "") {
+		chunks := entry.GetChunks()
+		if len(chunks) == 1 {
+			fileId := chunks[0].GetFileIdString()
+			glog.V(2).InfofCtx(ctx, "Proxying image processing request for %s with fileId %s", path, fileId)
+			fs.proxyToVolumeServer(w, r, fileId, entry.Name())
+			return
+		}
+	}
+
 	ProcessRangeRequest(r, w, totalSize, mimeType, func(offset int64, size int64) (filer.DoStreamContent, error) {
 		if offset+size <= int64(len(entry.Content)) {
 			return func(writer io.Writer) error {

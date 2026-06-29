@@ -871,6 +871,24 @@ func (s3a *S3ApiServer) GetObjectHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	// Handle image processing requests by proxying to volume server with query parameters
+	// Check if this is an image file with processing parameters
+	query := r.URL.Query()
+	ext := strings.ToLower(filepath.Ext(object))
+	if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".webp") &&
+		(query.Get("width") != "" || query.Get("height") != "" ||
+			query.Get("crop_x1") != "" || query.Get("crop_y1") != "" ||
+			query.Get("crop_x2") != "" || query.Get("crop_y2") != "") {
+		// Check if this is a single-chunk file (most common case for images)
+		chunks := objectEntryForSSE.GetChunks()
+		if len(chunks) == 1 {
+			fileId := chunks[0].GetFileIdString()
+			glog.V(2).Infof("GetObjectHandler: Proxying image processing request for %s/%s with fileId %s", bucket, object, fileId)
+			s3a.proxyImageToVolumeServer(w, r, fileId, object, objectEntryForSSE)
+			return
+		}
+	}
+
 	// NEW OPTIMIZATION: Stream directly from volume servers, bypassing filer proxy
 	// This eliminates the 19ms filer proxy overhead
 	// SSE decryption is handled inline during streaming

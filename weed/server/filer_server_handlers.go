@@ -62,7 +62,7 @@ func (fs *FilerServer) filerHandler(w http.ResponseWriter, r *http.Request) {
 		fileId = r.URL.Query().Get("proxyChunkId")
 	}
 	if fileId != "" {
-		fs.proxyToVolumeServer(w, r, fileId)
+		fs.proxyToVolumeServer(w, r, fileId, "")
 		stats.FilerHandlerCounter.WithLabelValues(stats.ChunkProxy).Inc()
 		stats.FilerRequestHistogram.WithLabelValues(stats.ChunkProxy).Observe(time.Since(start).Seconds())
 		return
